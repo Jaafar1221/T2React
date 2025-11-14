@@ -1,0 +1,74 @@
+version: '3.8'
+
+services:
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: tradesman_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: tradesman_pro
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_USER: tradesman_user
+      MYSQL_PASSWORD: tradesman_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - tradesman_network
+
+  # Laravel Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tradesman_backend
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - ./backend:/var/www
+      - ./backend/storage:/var/www/storage
+    ports:
+      - "8000:8000"
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: tradesman_pro
+      DB_USERNAME: tradesman_user
+      DB_PASSWORD: tradesman_pass
+    depends_on:
+      - mysql
+    networks:
+      - tradesman_network
+    command: php artisan serve --host=0.0.0.0 --port=8000
+
+  # React Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: tradesman_frontend
+    restart: unless-stopped
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_API_URL=http://localhost:8000/api
+    depends_on:
+      - backend
+    networks:
+      - tradesman_network
+    stdin_open: true
+    tty: true
+
+networks:
+  tradesman_network:
+    driver: bridge
+
+volumes:
+  mysql_data:
+    driver: local
